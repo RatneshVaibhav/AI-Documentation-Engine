@@ -106,6 +106,9 @@ export function useStaleDocs(repositoryId?: number) {
   return useQuery({
     queryKey: queryKeys.staleDocs(repositoryId),
     queryFn: () => docengine.listStaleDocs(repositoryId),
+    // The background poller can raise new flags at any time; refresh so they
+    // surface here without requiring a manual reload.
+    refetchInterval: 20000,
   });
 }
 
@@ -138,10 +141,13 @@ export function useGenerateDocs(repositoryId: number) {
 export function useDetectChanges(repositoryId: number) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: () => docengine.detectChanges(repositoryId),
+    // Sync the latest commits from GitHub first, then detect — so a manual
+    // click picks up pushed changes the same way the background poller does.
+    mutationFn: () => docengine.syncAndDetect(repositoryId),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: queryKeys.staleDocs() });
       qc.invalidateQueries({ queryKey: queryKeys.staleDocs(repositoryId) });
+      qc.invalidateQueries({ queryKey: queryKeys.repository(repositoryId) });
       qc.invalidateQueries({ queryKey: queryKeys.stats });
     },
   });
@@ -156,10 +162,15 @@ export function useDraftUpdate() {
 export function useResolveFlag() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (flagId: number) => docengine.resolveFlag(flagId),
+    mutationFn: (args: { flagId: number; draftedMarkdown?: string }) =>
+      docengine.resolveFlag(args.flagId, args.draftedMarkdown),
     onSuccess: () => {
+      // Refresh stale flags, dashboard stats, and the docs (a draft may have
+      // been applied) so the UI reflects the accepted state immediately.
       qc.invalidateQueries({ queryKey: queryKeys.staleDocs() });
       qc.invalidateQueries({ queryKey: queryKeys.stats });
+      qc.invalidateQueries({ queryKey: ["docs"] });
+      qc.invalidateQueries({ queryKey: ["doc"] });
     },
   });
 }

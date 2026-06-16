@@ -23,12 +23,26 @@ class StalenessFlagRead(BaseModel):
     reason: str
     resolved: bool
     created_at: datetime
+    # Captured code on each side of the change, so the UI can render a
+    # GitHub-style code diff without an extra round trip.
+    old_source: str | None = None
+    new_source: str | None = None
 
 
 class DraftUpdateRequest(BaseModel):
     """Request to draft an updated documentation version for a stale entity."""
 
     flag_id: int
+
+
+class ResolveFlagRequest(BaseModel):
+    """Optional payload when resolving a flag.
+
+    When ``drafted_markdown`` is provided, it is applied as the entity's new
+    documentation before the flag is resolved and the baseline advanced.
+    """
+
+    drafted_markdown: str | None = None
 
 
 class DraftUpdateResponse(BaseModel):
@@ -40,4 +54,9 @@ class DraftUpdateResponse(BaseModel):
     original_markdown: str
     drafted_markdown: str
     unified_diff: str
+    # Unified diff of the underlying source code (previous vs current), for the
+    # GitHub-style "Code changes" view alongside the documentation diff.
+    code_diff: str
+    old_source: str | None = None
+    new_source: str | None = None
     generator: str

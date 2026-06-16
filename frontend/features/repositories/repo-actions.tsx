@@ -38,8 +38,8 @@ export function RepoActions({ repositoryId }: { repositoryId: number }) {
           description: "Future detections will compare against this snapshot.",
         });
       } else {
-        toast.success("Change detection complete", {
-          description: `${res.changes.length} changes, ${res.flags_created} flags created.`,
+        toast.success("Synced & detected", {
+          description: `Pulled latest commits — ${res.changes.length} changes, ${res.flags_created} flags.`,
         });
       }
     } catch (err) {

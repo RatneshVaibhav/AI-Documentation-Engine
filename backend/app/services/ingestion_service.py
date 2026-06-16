@@ -36,6 +36,7 @@ from app.utils.git_utils import (
     get_repo_metadata,
     parse_github_url,
     read_local_commit,
+    remote_head,
 )
 
 logger = get_logger("docengine.ingest")
@@ -73,6 +74,9 @@ class IngestionService:
             self._set_status(repo, RepositoryStatus.INGESTING)
             parsed_files, metadata = self.clone_and_parse(repo)
             repo.default_branch = metadata["default_branch"]
+            # Seed the poller's baseline so it only acts when the remote later
+            # advances past the commit we ingested.
+            repo.last_commit_sha = metadata.get("commit_sha")
 
             self._set_status(repo, RepositoryStatus.PARSING)
             if not parsed_files:
@@ -175,6 +179,19 @@ class IngestionService:
             raise IngestionError(
                 "Local working copy not found. Re-ingest the repository first."
             )
+
+        # Only hard-reset the working tree when the remote has actually advanced.
+        # This keeps a routine sync from discarding uncommitted local edits a
+        # developer may be testing with, while still pulling real pushed commits.
+        local_sha = read_local_commit(local_path)
+        upstream_sha = remote_head(local_path, repo.default_branch)
+        if upstream_sha and local_sha and upstream_sha == local_sha:
+            logger.info(
+                "Synced %s — already at remote HEAD %s (no fetch).",
+                repo.full_name, local_sha[:8],
+            )
+            return local_sha
+
         new_sha = fetch_latest(local_path, repo.default_branch)
         logger.info(
             "Synced %s from remote → %s", repo.full_name, (new_sha or "?")[:8]

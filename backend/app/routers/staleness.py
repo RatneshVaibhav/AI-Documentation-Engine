@@ -10,6 +10,7 @@ from app.schemas.common import Message
 from app.schemas.staleness import (
     DraftUpdateRequest,
     DraftUpdateResponse,
+    ResolveFlagRequest,
     StalenessFlagRead,
 )
 from app.services.staleness_service import StalenessService
@@ -48,8 +49,14 @@ async def draft_update(
 @router.post(
     "/stale-docs/{flag_id}/resolve",
     response_model=Message,
-    summary="Mark a staleness flag as resolved",
+    summary="Accept/resolve a staleness flag (optionally applying a drafted doc)",
 )
-def resolve_flag(flag_id: int, db: Session = Depends(get_db)) -> Message:
-    StalenessService(db).resolve_flag(flag_id)
+async def resolve_flag(
+    flag_id: int,
+    payload: ResolveFlagRequest | None = None,
+    db: Session = Depends(get_db),
+) -> Message:
+    await StalenessService(db).resolve_flag(
+        flag_id, applied_markdown=payload.drafted_markdown if payload else None
+    )
     return Message(message="Flag resolved.")

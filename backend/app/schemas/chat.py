@@ -20,7 +20,7 @@ class ChatRequest(BaseModel):
 
     repository_id: int
     message: str = Field(min_length=1, max_length=4000)
-    top_k: int = Field(default=5, ge=1, le=12)
+    top_k: int = Field(default=8, ge=1, le=12)
 
 
 class ChatResponse(BaseModel):

@@ -87,7 +87,7 @@ class RAGService:
         )
         return len(all_chunks)
 
-    async def chat(self, *, repository_id: int, message: str, top_k: int = 5) -> dict:
+    async def chat(self, *, repository_id: int, message: str, top_k: int = 8) -> dict:
         """Answer a question grounded in the repository's documentation."""
         repo = self.db.get(Repository, repository_id)
         if repo is None:
@@ -161,11 +161,12 @@ class RAGService:
         return hits
 
     async def _answer(self, message: str, hits: list[dict]) -> str:
-        # Trim each context block so the prompt stays small enough for
-        # low-credit accounts (and faster/cheaper in general).
+        # Pass a generous slice of each retrieved doc so the model has enough to
+        # genuinely explain the concept (not just echo a signature), while still
+        # bounding the prompt size.
         context_blocks = [
             f"Source: {h['metadata'].get('qualified_name', 'unknown')}\n"
-            + truncate(h["text"], 700)
+            + truncate(h["text"], 1600)
             for h in hits
         ]
         if not ai_service.enabled:
@@ -176,8 +177,8 @@ class RAGService:
             return await ai_service.complete(
                 system=CHAT_SYSTEM_PROMPT,
                 user=prompt,
-                temperature=0.1,
-                max_tokens=700,
+                temperature=0.2,
+                max_tokens=1500,
             )
         except AIServiceError:
             return self._excerpt_answer(hits)

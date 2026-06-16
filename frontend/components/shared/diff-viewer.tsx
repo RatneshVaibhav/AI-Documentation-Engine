@@ -6,7 +6,16 @@ import { cn } from "@/lib/utils";
  * is required because the backend already returns a unified diff string.
  */
 export function DiffViewer({ diff }: { diff: string }) {
-  const lines = diff.length ? diff.split("\n") : [];
+  // Collapse runs of blank context lines (markdown has many) into a single
+  // row so the diff reads tightly instead of with large empty bands.
+  const lines: string[] = [];
+  let prevBlank = false;
+  for (const line of diff ? diff.split("\n") : []) {
+    const blank = classify(line) === "ctx" && line.trim() === "";
+    if (blank && prevBlank) continue;
+    lines.push(line);
+    prevBlank = blank;
+  }
 
   if (lines.length === 0) {
     return (

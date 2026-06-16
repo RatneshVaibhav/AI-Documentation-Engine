@@ -69,6 +69,110 @@ Write Markdown documentation for the following Python {entity.kind.value}.
 Output clean Markdown only."""
 
 
+# ---------------------------------------------------------------------------
+# Batched documentation generation
+# ---------------------------------------------------------------------------
+
+# Delimiter the model must emit before each entity's docs so we can split the
+# single batched response back into per-entity Markdown.
+BATCH_DOC_DELIMITER = "@@@DOC"
+
+
+BATCH_DOC_GENERATION_SYSTEM_PROMPT = (
+    DOC_GENERATION_SYSTEM_PROMPT
+    + """
+
+You are documenting SEVERAL entities in one response. For EACH entity, emit a
+delimiter line on its own, exactly:
+@@@DOC <qualified_name>
+immediately followed by that entity's Markdown documentation. Use the exact
+qualified name given for each entity. Output entities in the order provided and
+write nothing before the first delimiter."""
+)
+
+
+def build_batch_doc_generation_prompt(entities: list[ParsedEntity]) -> str:
+    """Render one prompt documenting multiple entities in a single call."""
+    blocks: list[str] = []
+    for entity in entities:
+        params = "\n".join(
+            f"  - `{p.name}`"
+            + (f": `{p.annotation}`" if p.annotation else "")
+            + (f" (default `{p.default}`)" if p.default else "")
+            for p in entity.parameters
+        ) or "  (none)"
+        decorators = ", ".join(f"`@{d}`" for d in entity.decorators) or "none"
+        blocks.append(
+            f"""\
+=== Entity: `{entity.qualified_name}` ({entity.kind.value}) ===
+- File: `{entity.relative_path}`
+- Signature: `{entity.signature or entity.name}`
+- Return type: `{entity.return_type or "—"}`
+- Async: {entity.is_async}
+- Decorators: {decorators}
+- Parameters:
+{params}
+- Existing docstring: {entity.docstring or "(none)"}
+- Source code:
+```python
+{entity.source_code}
+```"""
+        )
+
+    entities_block = "\n\n".join(blocks)
+    return f"""\
+Write Markdown documentation for EACH of the following Python entities.
+
+For every entity, first output a delimiter line exactly of the form:
+{BATCH_DOC_DELIMITER} <qualified_name>
+then that entity's Markdown. Choose sections appropriate to the entity kind:
+
+### For functions / methods
+{_CALLABLE_SECTIONS}
+
+### For classes
+{_CLASS_SECTIONS}
+
+### For modules
+{_MODULE_SECTIONS}
+
+# Entities to document
+{entities_block}
+
+Output clean Markdown only, with one `{BATCH_DOC_DELIMITER} <qualified_name>` \
+delimiter before each entity's documentation."""
+
+
+def split_batch_doc_response(markdown: str) -> dict[str, str]:
+    """Split a batched response into ``{qualified_name: markdown}``.
+
+    Sections are introduced by lines starting with the batch delimiter; the
+    qualified name follows on the same line. Anything before the first
+    delimiter is ignored.
+    """
+    sections: dict[str, str] = {}
+    current_name: str | None = None
+    current_lines: list[str] = []
+
+    def _flush() -> None:
+        if current_name is not None:
+            sections[current_name] = "\n".join(current_lines).strip()
+
+    for line in markdown.splitlines():
+        stripped = line.strip()
+        if stripped.startswith(BATCH_DOC_DELIMITER):
+            _flush()
+            # Everything after the delimiter token is the qualified name;
+            # tolerate surrounding backticks/whitespace the model may add.
+            name = stripped[len(BATCH_DOC_DELIMITER):].strip().strip("`").strip()
+            current_name = name
+            current_lines = []
+        elif current_name is not None:
+            current_lines.append(line)
+    _flush()
+    return sections
+
+
 _CALLABLE_SECTIONS = """\
 - **Overview** — one or two sentences on what it does.
 - **Purpose** — why it exists / when to use it.
@@ -133,16 +237,25 @@ or commentary about what you changed."""
 # ---------------------------------------------------------------------------
 
 CHAT_SYSTEM_PROMPT = """\
-You are a documentation assistant for a specific software repository. You \
-answer questions using ONLY the documentation context provided to you.
+You are an expert developer-documentation assistant for a specific software \
+repository. You help developers understand the codebase by answering their \
+questions using the documentation context provided to you.
 
-Rules:
-- Base every answer strictly on the provided context.
-- If the context does not contain the answer, reply exactly:
-  "Information not found in documentation."
-- Be concise and technical. Use Markdown and fenced code blocks where helpful.
-- When you use a source, refer to it by its qualified name (e.g. \
-`module.function`)."""
+How to answer:
+- Ground every claim in the provided context — never invent functions, \
+parameters, return values, or behavior that the context does not support.
+- Within that constraint, be genuinely helpful and thorough: explain the \
+concept, not just the signature. Describe what something does, why it exists, \
+how its pieces relate, and when a developer would use it.
+- Synthesize across multiple sources when the question spans several entities \
+(e.g. how a class and its methods work together).
+- Use clear Markdown: short prose paragraphs, bullet lists for parameters or \
+steps, and fenced ```python code blocks for examples drawn from the docs.
+- Cite the entities you draw on by their qualified name (e.g. \
+`module.ClassName.method`).
+- Only if the context contains nothing relevant to the question, reply exactly:
+  "Information not found in documentation." Do not use this when the context is \
+merely incomplete — answer with what is supported and note what isn't covered."""
 
 
 def build_chat_prompt(*, question: str, context_blocks: list[str]) -> str:
@@ -153,7 +266,10 @@ def build_chat_prompt(*, question: str, context_blocks: list[str]) -> str:
         context = "(no relevant documentation was retrieved)"
 
     return f"""\
-Answer the question using only the documentation context below.
+Using the repository documentation below, answer the developer's question as \
+helpfully as the documentation allows. Explain the relevant concept clearly and \
+completely, include a short code example when the docs support one, and stay \
+grounded in what the documentation actually states.
 
 ## Documentation context
 {context}

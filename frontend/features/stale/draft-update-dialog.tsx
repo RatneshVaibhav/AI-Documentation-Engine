@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DiffViewer } from "@/components/shared/diff-viewer";
+import { CodeDiffViewer } from "@/components/shared/code-diff-viewer";
 import { Markdown } from "@/components/shared/markdown";
 import { useDraftUpdate, useResolveFlag } from "@/hooks/use-docengine";
 import { ApiError } from "@/lib/api";
@@ -61,17 +62,24 @@ export function DraftUpdateDialog({
   const onResolve = async () => {
     if (!flag) return;
     try {
-      await resolveFlag.mutateAsync(flag.id);
-      toast.success("Flag resolved");
+      // Apply the AI-drafted doc (if we have one) as we resolve, so the stored
+      // documentation is updated and the entity's baseline advances.
+      await resolveFlag.mutateAsync({
+        flagId: flag.id,
+        draftedMarkdown: draft?.drafted_markdown,
+      });
+      toast.success("Update applied", {
+        description: "Docs updated and the flag cleared.",
+      });
       onOpenChange(false);
     } catch {
-      toast.error("Could not resolve flag");
+      toast.error("Could not apply update");
     }
   };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-3xl">
+      <DialogContent className="max-w-5xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Sparkles className="h-4 w-4 text-primary" />
@@ -89,18 +97,30 @@ export function DraftUpdateDialog({
           </div>
         ) : (
           <>
-            <Tabs defaultValue="diff">
+            {/* min-w-0 on the grid child (Tabs) stops the non-wrapping diff
+                content from expanding the dialog past its max width — the diff
+                scrolls inside its own box instead of bleeding off-screen. */}
+            <Tabs defaultValue="code" className="w-full min-w-0">
               <TabsList>
-                <TabsTrigger value="diff">Unified diff</TabsTrigger>
+                <TabsTrigger value="code">Code changes</TabsTrigger>
+                <TabsTrigger value="diff">Doc diff</TabsTrigger>
                 <TabsTrigger value="preview">Preview</TabsTrigger>
               </TabsList>
+              <TabsContent value="code">
+                <div className="max-h-[60vh] min-w-0 overflow-auto">
+                  <CodeDiffViewer
+                    oldCode={draft.old_source ?? ""}
+                    newCode={draft.new_source ?? ""}
+                  />
+                </div>
+              </TabsContent>
               <TabsContent value="diff">
-                <div className="max-h-[50vh] overflow-y-auto">
+                <div className="max-h-[60vh] min-w-0 overflow-auto">
                   <DiffViewer diff={draft.unified_diff} />
                 </div>
               </TabsContent>
               <TabsContent value="preview">
-                <div className="max-h-[50vh] overflow-y-auto rounded-lg border border-border p-4">
+                <div className="max-h-[60vh] min-w-0 overflow-auto rounded-lg border border-border p-4">
                   <Markdown content={draft.drafted_markdown} />
                 </div>
               </TabsContent>
@@ -118,7 +138,7 @@ export function DraftUpdateDialog({
                   {resolveFlag.isPending && (
                     <Loader2 className="h-4 w-4 animate-spin" />
                   )}
-                  Mark resolved
+                  Accept & apply
                 </Button>
               </div>
             </div>

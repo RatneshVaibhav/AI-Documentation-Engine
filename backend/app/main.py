@@ -6,6 +6,7 @@ handlers, and all routers under a versioned ``/api`` prefix.
 
 from __future__ import annotations
 
+import asyncio
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -16,6 +17,7 @@ from app.core.config import settings
 from app.core.database import init_db
 from app.core.exceptions import register_exception_handlers
 from app.core.logging import get_logger
+from app.services.poller import polling_loop
 from app.routers import (
     chat,
     changes,
@@ -33,14 +35,30 @@ API_PREFIX = "/api"
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    """Initialize the database on startup."""
+    """Initialize the database and start the background poller on startup."""
     init_db()
     logger.info(
         "AI Documentation Engine v%s started (AI %s).",
         __version__,
         "enabled" if settings.ai_enabled else "disabled — set OPENROUTER_API_KEY",
     )
-    yield
+
+    stop_event = asyncio.Event()
+    poller_task: asyncio.Task | None = None
+    if settings.polling_enabled:
+        poller_task = asyncio.create_task(polling_loop(stop_event))
+    else:
+        logger.info("Repository polling disabled (POLLING_ENABLED=false).")
+
+    try:
+        yield
+    finally:
+        if poller_task is not None:
+            stop_event.set()
+            try:
+                await asyncio.wait_for(poller_task, timeout=5)
+            except (asyncio.TimeoutError, asyncio.CancelledError):
+                poller_task.cancel()
 
 
 app = FastAPI(

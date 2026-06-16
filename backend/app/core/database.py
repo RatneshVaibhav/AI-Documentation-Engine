@@ -8,10 +8,13 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 
-from sqlalchemy import create_engine, event
+from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from app.core.config import settings
+from app.core.logging import get_logger
+
+logger = get_logger("docengine.db")
 
 
 class Base(DeclarativeBase):
@@ -60,6 +63,39 @@ def init_db() -> None:
     from app import models  # noqa: F401
 
     Base.metadata.create_all(bind=engine)
+    _apply_lightweight_migrations()
+
+
+# Columns added to existing tables after the initial release. ``create_all``
+# never alters existing tables, so for SQLite (our dev default) we add any
+# missing columns in place. This keeps an already-populated docengine.db usable
+# without a full migration framework.
+_ADDED_COLUMNS: dict[str, dict[str, str]] = {
+    "repositories": {
+        "polling_enabled": "BOOLEAN DEFAULT 1",
+        "last_commit_sha": "VARCHAR(64)",
+        "last_polled_at": "DATETIME",
+    },
+    "staleness_flags": {
+        "renamed_from": "VARCHAR(1024)",
+    },
+}
+
+
+def _apply_lightweight_migrations() -> None:
+    """Add any columns that exist on the models but not yet in the database."""
+    inspector = inspect(engine)
+    existing_tables = set(inspector.get_table_names())
+    with engine.begin() as conn:
+        for table, columns in _ADDED_COLUMNS.items():
+            if table not in existing_tables:
+                continue  # create_all already made it with every column
+            present = {col["name"] for col in inspector.get_columns(table)}
+            for name, ddl in columns.items():
+                if name in present:
+                    continue
+                logger.info("Migrating: adding %s.%s", table, name)
+                conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {name} {ddl}"))
 
 
 def get_db() -> Iterator[Session]:

@@ -27,6 +27,9 @@ class StalenessFlag(Base):
     change_type: Mapped[str] = mapped_column(String(32))  # ChangeType
     severity: Mapped[str] = mapped_column(String(32), index=True)  # StalenessSeverity
     reason: Mapped[str] = mapped_column(Text, default="")
+    # Pre-rename qualified name (only set for RENAMED changes) — needed to
+    # correctly advance the baseline when a renamed entity is accepted.
+    renamed_from: Mapped[str | None] = mapped_column(String(1024), default=None)
 
     # Captured code for drafting an updated doc later.
     old_source: Mapped[str | None] = mapped_column(Text, default=None)

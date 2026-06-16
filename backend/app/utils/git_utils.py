@@ -89,6 +89,30 @@ def fetch_latest(path: Path, branch: str | None = None) -> str | None:
         return None
 
 
+def remote_head(path: Path, branch: str | None = None) -> str | None:
+    """Return the remote HEAD sha for ``branch`` without fetching any objects.
+
+    Uses ``git ls-remote`` which only reads refs over the network — it is cheap
+    enough to poll frequently. Returns ``None`` if the lookup fails (offline,
+    deleted branch, etc.) so callers can simply skip this cycle.
+    """
+    try:
+        repo = Repo(path)
+    except Exception:
+        return None
+
+    target = (branch or "HEAD").strip() or "HEAD"
+    try:
+        output = repo.git.ls_remote("origin", target)
+    except GitCommandError:
+        return None
+    if not output:
+        return None
+    # Output is "<sha>\t<ref>" lines; the first field of the first line is HEAD.
+    first = output.splitlines()[0].strip()
+    return first.split()[0] if first else None
+
+
 def read_local_commit(path: Path) -> str | None:
     """Read the current HEAD commit of an existing local clone.
 

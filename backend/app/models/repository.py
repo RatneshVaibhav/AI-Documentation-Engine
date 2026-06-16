@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, func
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
@@ -32,6 +32,15 @@ class Repository(Base):
     file_count: Mapped[int] = mapped_column(Integer, default=0)
     entity_count: Mapped[int] = mapped_column(Integer, default=0)
     documented_count: Mapped[int] = mapped_column(Integer, default=0)
+
+    # --- Background polling state ---
+    # The last commit SHA the poller has seen for this repo, plus when it was
+    # last checked. ``polling_enabled`` lets a repo opt out of auto-polling.
+    polling_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    last_commit_sha: Mapped[str | None] = mapped_column(String(64), default=None)
+    last_polled_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), default=None
+    )
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()

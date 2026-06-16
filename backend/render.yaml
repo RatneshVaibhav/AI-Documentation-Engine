@@ -1,14 +1,17 @@
-# Render Blueprint for the AI Documentation Engine backend.
+# Render Blueprint for the AI Documentation Engine backend (native Python runtime).
 # Deploy: push to GitHub, then "New + > Blueprint" on Render and select this repo.
 services:
   - type: web
     name: docengine-backend
-    runtime: docker
+    runtime: python
     rootDir: backend
-    dockerfilePath: ./Dockerfile
     plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /api/health
     envVars:
+      - key: PYTHON_VERSION
+        value: "3.11"
       - key: OPENROUTER_API_KEY
         sync: false # set this in the Render dashboard
       - key: OPENROUTER_MODEL

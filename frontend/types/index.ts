@@ -113,6 +113,8 @@ export interface StalenessFlag {
   reason: string;
   resolved: boolean;
   created_at: string;
+  old_source: string | null;
+  new_source: string | null;
 }
 
 export interface EntityChange {
@@ -139,6 +141,9 @@ export interface DraftUpdateResponse {
   original_markdown: string;
   drafted_markdown: string;
   unified_diff: string;
+  code_diff: string;
+  old_source: string | null;
+  new_source: string | null;
   generator: string;
 }
 

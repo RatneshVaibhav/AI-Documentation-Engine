@@ -149,6 +149,7 @@ class ChangeDetectionService:
                     change_type=change.change_type.value,
                     severity=change.severity.value if change.severity else "REVIEW_RECOMMENDED",
                     reason=change.reason,
+                    renamed_from=change.renamed_from,
                     old_source=change.old_source,
                     new_source=change.new_source,
                     original_doc_markdown=original_doc,

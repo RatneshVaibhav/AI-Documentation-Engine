@@ -52,14 +52,24 @@ export const docengine = {
     api.post<DetectChangesResponse>("/detect-changes", {
       repository_id: repositoryId,
     }),
+  // Pull the repo's latest commits from GitHub, then detect changes. This is
+  // what the manual "Detect changes" button uses so a click reflects pushes.
+  syncAndDetect: (repositoryId: number) =>
+    api.post<DetectChangesResponse>("/sync-and-detect", {
+      repository_id: repositoryId,
+    }),
   listStaleDocs: (repositoryId?: number) =>
     api.get<StalenessFlag[]>(
       `/stale-docs${repositoryId ? `?repository_id=${repositoryId}` : ""}`,
     ),
   draftUpdate: (flagId: number) =>
     api.post<DraftUpdateResponse>("/draft-update", { flag_id: flagId }),
-  resolveFlag: (flagId: number) =>
-    api.post<{ message: string }>(`/stale-docs/${flagId}/resolve`),
+  // Accept a flag: optionally apply the drafted doc, then resolve + re-baseline.
+  resolveFlag: (flagId: number, draftedMarkdown?: string) =>
+    api.post<{ message: string }>(
+      `/stale-docs/${flagId}/resolve`,
+      draftedMarkdown ? { drafted_markdown: draftedMarkdown } : {},
+    ),
 
   // --- chat ---
   chat: (repositoryId: number, message: string, topK = 5) =>
