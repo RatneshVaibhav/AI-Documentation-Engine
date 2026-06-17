@@ -106,6 +106,8 @@ export function useStaleDocs(repositoryId?: number) {
   return useQuery({
     queryKey: queryKeys.staleDocs(repositoryId),
     queryFn: () => docengine.listStaleDocs(repositoryId),
+    // Only fetch once a specific repository is selected — no repo, no flags.
+    enabled: Number.isFinite(repositoryId) && (repositoryId ?? 0) > 0,
     // The background poller can raise new flags at any time; refresh so they
     // surface here without requiring a manual reload.
     refetchInterval: 20000,
@@ -119,6 +121,23 @@ export function useIngestRepository() {
   return useMutation({
     mutationFn: (url: string) => docengine.ingestRepository(url),
     onSuccess: () => {
+      qc.invalidateQueries({ queryKey: queryKeys.repositories });
+      qc.invalidateQueries({ queryKey: queryKeys.stats });
+    },
+  });
+}
+
+export function useDeleteRepository() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => docengine.deleteRepository(id),
+    onSuccess: (_data, id) => {
+      // Drop every cached query tied to this repo so nothing lingers, then
+      // refresh the repository list and dashboard stats.
+      qc.removeQueries({ queryKey: queryKeys.repository(id) });
+      qc.removeQueries({ queryKey: queryKeys.entities(id) });
+      qc.removeQueries({ queryKey: queryKeys.docs(id) });
+      qc.removeQueries({ queryKey: queryKeys.staleDocs(id) });
       qc.invalidateQueries({ queryKey: queryKeys.repositories });
       qc.invalidateQueries({ queryKey: queryKeys.stats });
     },

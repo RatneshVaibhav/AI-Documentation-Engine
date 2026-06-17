@@ -1,10 +1,11 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { BookOpen, Loader2, RefreshCw, Sparkles } from "lucide-react";
+import { BookOpen, Loader2, RefreshCw, Sparkles, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { DeleteRepoDialog } from "@/features/repositories/delete-repo-dialog";
 import { useDetectChanges, useGenerateDocs } from "@/hooks/use-docengine";
 import { ApiError } from "@/lib/api";
 
@@ -12,7 +13,13 @@ import { ApiError } from "@/lib/api";
  * Primary actions for a repository: generate documentation, detect changes, and
  * jump into the docs explorer. Surfaces results via toasts.
  */
-export function RepoActions({ repositoryId }: { repositoryId: number }) {
+export function RepoActions({
+  repositoryId,
+  repositoryName,
+}: {
+  repositoryId: number;
+  repositoryName: string;
+}) {
   const router = useRouter();
   const generate = useGenerateDocs(repositoryId);
   const detect = useDetectChanges(repositoryId);
@@ -74,6 +81,17 @@ export function RepoActions({ repositoryId }: { repositoryId: number }) {
         <BookOpen className="h-4 w-4" />
         Open docs
       </Button>
+      <DeleteRepoDialog
+        repositoryId={repositoryId}
+        repositoryName={repositoryName}
+        onDeleted={() => router.push("/repositories")}
+        trigger={
+          <Button variant="ghost" className="text-muted-foreground hover:text-destructive">
+            <Trash2 className="h-4 w-4" />
+            Delete
+          </Button>
+        }
+      />
     </div>
   );
 }

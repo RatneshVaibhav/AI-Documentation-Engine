@@ -66,4 +66,6 @@ export const api = {
   get: <T>(path: string, signal?: AbortSignal) => request<T>(path, { signal }),
   post: <T>(path: string, body?: unknown, signal?: AbortSignal) =>
     request<T>(path, { method: "POST", body, signal }),
+  delete: <T>(path: string, signal?: AbortSignal) =>
+    request<T>(path, { method: "DELETE", signal }),
 };

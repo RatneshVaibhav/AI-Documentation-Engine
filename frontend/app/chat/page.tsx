@@ -12,14 +12,9 @@ import { useRepositories } from "@/hooks/use-docengine";
 
 export default function ChatPage() {
   const repos = useRepositories();
+  // Start with no repository selected — the user must pick one before any
+  // chat happens. We deliberately do NOT auto-select the first repo.
   const [repoId, setRepoId] = React.useState<number | null>(null);
-
-  React.useEffect(() => {
-    if (repoId == null && repos.data?.length) {
-      const ready = repos.data.find((r) => r.status === "ready") ?? repos.data[0];
-      setRepoId(ready.id);
-    }
-  }, [repos.data, repoId]);
 
   return (
     <>
@@ -50,7 +45,13 @@ export default function ChatPage() {
         />
       ) : repoId ? (
         <ChatPanel repositoryId={repoId} />
-      ) : null}
+      ) : (
+        <EmptyState
+          icon={MessagesSquare}
+          title="Select a repository"
+          description="Choose a repository from the dropdown above to start chatting with its documentation."
+        />
+      )}
     </>
   );
 }

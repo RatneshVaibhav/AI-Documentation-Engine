@@ -46,7 +46,13 @@ export default function StalePage() {
         }
       />
 
-      {flags.isLoading ? (
+      {!repoId ? (
+        <EmptyState
+          icon={TriangleAlert}
+          title="Select a repository"
+          description="Choose a repository from the dropdown above to review its stale documentation."
+        />
+      ) : flags.isLoading ? (
         <div className="space-y-3">
           {Array.from({ length: 4 }).map((_, i) => (
             <Skeleton key={i} className="h-24 rounded-xl" />
@@ -54,7 +60,7 @@ export default function StalePage() {
         </div>
       ) : flags.isError ? (
         <ErrorState message="Could not load staleness flags." onRetry={flags.refetch} />
-      ) : flags.data!.length === 0 ? (
+      ) : (flags.data?.length ?? 0) === 0 ? (
         <EmptyState
           icon={CheckCircle2}
           title="Everything looks up to date"

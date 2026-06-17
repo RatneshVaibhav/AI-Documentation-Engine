@@ -69,6 +69,20 @@ def get_repository(repository_id: int, db: Session = Depends(get_db)) -> Reposit
     return detail
 
 
+@router.delete(
+    "/{repository_id}",
+    summary="Delete a repository and all derived data",
+)
+def delete_repository(repository_id: int, db: Session = Depends(get_db)) -> dict[str, str]:
+    """Remove a repository entirely: its git clone, generated docs, staleness
+    flags, snapshots, vector index (AI chat context), and all database rows.
+
+    After deletion the repository is gone — re-add it via ``POST /ingest``.
+    """
+    RepositoryService(db).delete_repository(repository_id)
+    return {"message": "Repository deleted."}
+
+
 @router.get(
     "/{repository_id}/files",
     response_model=list[SourceFileRead],

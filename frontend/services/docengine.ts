@@ -30,6 +30,9 @@ export const docengine = {
     api.get<RepositoryDetail>(`/repositories/${id}`),
   ingestRepository: (url: string) =>
     api.post<Repository>("/repositories/ingest", { url }),
+  // Delete a repo and everything derived from it (clone, docs, flags, vectors).
+  deleteRepository: (id: number) =>
+    api.delete<{ message: string }>(`/repositories/${id}`),
   listEntities: (id: number, fileId?: number) =>
     api.get<EntityRead[]>(
       `/repositories/${id}/entities${fileId ? `?file_id=${fileId}` : ""}`,

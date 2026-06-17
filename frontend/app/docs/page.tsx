@@ -29,15 +29,13 @@ function DocsExplorer() {
   const [repoId, setRepoId] = React.useState<number | null>(null);
   const [selected, setSelected] = React.useState<EntityRead | null>(null);
 
-  // Initialize the selected repo from the URL (?repo=) or the first ready one.
+  // Honor an explicit ?repo= deep link only. Otherwise leave the selection
+  // empty ("Select a repository…") — we never auto-pick the first repo.
   React.useEffect(() => {
     if (repoId != null || !repos.data?.length) return;
     const fromUrl = Number(searchParams.get("repo"));
-    const initial =
-      (fromUrl && repos.data.find((r) => r.id === fromUrl)?.id) ??
-      repos.data.find((r) => r.status === "ready")?.id ??
-      repos.data[0].id;
-    setRepoId(initial);
+    const match = fromUrl && repos.data.find((r) => r.id === fromUrl)?.id;
+    if (match) setRepoId(match);
   }, [repos.data, repoId, searchParams]);
 
   const entities = useEntities(repoId ?? 0);
@@ -80,6 +78,12 @@ function DocsExplorer() {
           icon={BookOpen}
           title="No repositories yet"
           description="Ingest a repository and generate docs to explore them here."
+        />
+      ) : !repoId ? (
+        <EmptyState
+          icon={BookOpen}
+          title="Select a repository"
+          description="Choose a repository from the dropdown above to explore its documentation."
         />
       ) : (
         <div className="grid gap-6 lg:grid-cols-[320px_1fr]">

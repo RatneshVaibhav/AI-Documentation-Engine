@@ -65,7 +65,7 @@ export default function RepositoryDetailPage() {
             {repo.full_name} <ExternalLink className="h-3 w-3" />
           </a>
         </div>
-        <RepoActions repositoryId={repo.id} />
+        <RepoActions repositoryId={repo.id} repositoryName={repo.full_name} />
       </div>
 
       {repo.status === "failed" && repo.error_message && (
