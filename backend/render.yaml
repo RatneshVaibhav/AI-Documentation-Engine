@@ -1,5 +1,12 @@
 # Render Blueprint for the AI Documentation Engine backend (native Python runtime).
 # Deploy: push to GitHub, then "New + > Blueprint" on Render and select this repo.
+#
+# FREE-TIER setup: no persistent disk. Render's free filesystem is EPHEMERAL —
+# the SQLite DB, git clones, generated docs, and vector index are wiped on every
+# redeploy and after the service sleeps (~15 min idle). All features work while
+# the service is warm; just re-ingest a repository at the start of a session.
+# To make data persistent + always-on, upgrade to a paid plan and mount a disk
+# at /data (see git history for the disk-based config).
 services:
   - type: web
     name: docengine-backend
@@ -12,13 +19,25 @@ services:
     envVars:
       - key: PYTHON_VERSION
         value: "3.11"
-      - key: OPENROUTER_API_KEY
-        sync: false # set this in the Render dashboard
-      - key: OPENROUTER_MODEL
-        value: anthropic/claude-sonnet-4-6
+
+      # --- LLM provider pool (secret — paste your .env LLM_POOL JSON here) ---
+      - key: LLM_POOL
+        sync: false # set this in the Render dashboard; never commit keys
+
+      # --- Doc generation tuning ---
+      - key: DOC_GENERATION_CONCURRENCY
+        value: "6"
+      - key: DOC_GENERATION_BATCH_SIZE
+        value: "5"
+
+      # --- Background polling (change detection every 2 minutes) ---
+      # Note: on free tier the service sleeps when idle, so polling only runs
+      # while the app is awake (e.g. while you're using the frontend).
+      - key: POLLING_ENABLED
+        value: "true"
+      - key: POLLING_INTERVAL_SECONDS
+        value: "120"
+
+      # --- CORS: set to your deployed Vercel frontend URL (no trailing slash) ---
       - key: CORS_ORIGINS
         value: https://your-frontend.vercel.app
-    disk:
-      name: docengine-data
-      mountPath: /data
-      sizeGB: 1
